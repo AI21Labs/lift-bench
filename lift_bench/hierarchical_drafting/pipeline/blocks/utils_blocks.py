@@ -49,11 +49,15 @@ class TrainTestSplitBlock(AtomicBlock):
         self.logger.info(f"Outputs written to {self.task_output_dir} - splits: {', '.join(list(datasets.keys()))}")
 
     def _test_ratio(self) -> float:
-        # A float test_size in (0, 1) is already a fraction; an integer is a target count that we
+        # A float test_size in [0, 1] is already a fraction; an integer is a target count that we
         # convert to a fraction of the fixed reference population.
-        if isinstance(self.test_size, float) and 0.0 < self.test_size < 1.0:
+        if isinstance(self.test_size, float):
+            if not 0.0 <= self.test_size <= 1.0:
+                raise ValueError("fractional test_size must be between 0.0 and 1.0")
             ratio = self.test_size
         else:
+            if not isinstance(self.test_size, int) or self.test_size < 0:
+                raise ValueError("count-based test_size must be a non-negative integer")
             if not self.reference_size or self.reference_size <= 0:
                 raise ValueError(
                     "reference_size (the fixed initial seed-population size) must be a positive int "

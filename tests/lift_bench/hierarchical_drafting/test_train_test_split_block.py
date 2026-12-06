@@ -187,6 +187,32 @@ def test_hash_split_missing_field_raises():
             _run(block)
 
 
+@pytest.mark.parametrize("test_size", [None, -2, -0.25, 1.25, float("nan")])
+def test_hash_split_rejects_invalid_test_sizes(tmp_path: Path, test_size: float | int | None) -> None:
+    """Reject invalid test sizes instead of silently dropping an entire split."""
+    inputs = str(tmp_path / "input.jsonl")
+    _write_jsonl(inputs, [{"example_id": "example"}])
+    block = _make_block(
+        tmp_path.as_posix(), inputs, test_size=test_size, reference_size=10, split_by_field="example_id"
+    )
+
+    with pytest.raises(ValueError, match="test_size"):
+        _run(block)
+
+
+@pytest.mark.parametrize(("test_size", "expected_split"), [(0.0, "train"), (1.0, "test")])
+def test_hash_split_accepts_fractional_bounds(tmp_path: Path, test_size: float, expected_split: str) -> None:
+    """Zero and one are supported fractions without a reference population."""
+    inputs = str(tmp_path / "input.jsonl")
+    _write_jsonl(inputs, [{"example_id": "example"}])
+    block = _make_block(tmp_path.as_posix(), inputs, test_size=test_size, split_by_field="example_id")
+
+    _run(block)
+
+    records = _read_jsonl(str(Path(block.task_output_dir) / f"{expected_split}.jsonl"))
+    assert [record["example_id"] for record in records] == ["example"]
+
+
 def test_hash_split_count_based_requires_reference_size():
     records = [{"example_id": str(i)} for i in range(10)]
 
